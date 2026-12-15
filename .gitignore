@@ -1,14 +1,7 @@
 node_modules/
-*.log
-
-# Локальные настройки и данные авторизации
+playwright-report/
+test-results/
+blob-report/
 .env
-.env.*
-!.env.example
-playwright/.auth/
-
-# Временные результаты Playwright
-/playwright-report/
-/test-results/
-/blob-report/
-/playwright/.cache/
+*.log
+_tmp_lab7/

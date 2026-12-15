@@ -24,3 +24,20 @@ test('T-1: add product to empty basket from product list', async ({ page }) => {
   await expect(page.getByText(productName, { exact: true })).toBeVisible();
   await expect(page.getByText('Total Price: 1.99¤')).toBeVisible();
 });
+
+test('T-2: add different product to non-empty basket', async ({ page }) => {
+  const productA = 'Apple Juice (1000ml)';
+  const productB = 'Apple Pomace';
+
+  await registerAndLogin(page);
+  await addProductToBasket(page, productA);
+  await expect.poll(() => getCartBadgeCount(page)).toBe(1);
+
+  await addProductToBasket(page, productB);
+  await expect.poll(() => getCartBadgeCount(page)).toBe(2);
+
+  await openBasket(page);
+  await expect(page.getByText(productA, { exact: true })).toBeVisible();
+  await expect(page.getByText(productB, { exact: true })).toBeVisible();
+  await expect(page.getByText('Total Price: 2.88¤')).toBeVisible();
+});

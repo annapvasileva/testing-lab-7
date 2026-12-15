@@ -1,3 +1,6 @@
+const { randomUUID } = require('node:crypto');
+const { expect } = require('@playwright/test');
+
 async function dismissOverlays(page) {
   await page.getByRole('button', { name: 'Close Welcome Banner' }).click({ timeout: 5000 }).catch(() => {});
   await page.getByRole('button', { name: 'dismiss cookie message' }).click({ timeout: 5000 }).catch(() => {});
@@ -119,6 +122,166 @@ async function openBasket(page) {
   await dismissOverlays(page);
 }
 
+// Helpers for T-9–T-12.
+
+async function registerBasketTestUser(page) {
+  const email = `cart-t9-t12-${randomUUID()}@example.com`;
+  const password = 'Test123!';
+  await register(page, { email, password });
+  await login(page, { email, password });
+  return { email, password };
+}
+
+async function dismissBasketTestOverlays(page) {
+  await page.getByRole('button', { name: 'Back to homepage' }).waitFor({ state: 'visible' });
+  for (const name of ['Close Welcome Banner', 'dismiss cookie message']) {
+    const button = page.getByRole('button', { name, exact: true });
+    if (await button.isVisible()) await button.click();
+  }
+}
+
+async function openBasketForChecks(page) {
+  await cartButton(page).click();
+  await page.waitForURL(/\/#\/basket/);
+  await dismissBasketTestOverlays(page);
+}
+
+function exactBasketRow(page, name) {
+  return page.locator('mat-row').filter({
+    has: page.getByText(name, { exact: true }),
+  });
+}
+
+async function addExactProductToBasket(page, name) {
+  const before = await getCartBadgeCount(page);
+  const card = page.getByRole('article').filter({
+    has: page.getByText(name, { exact: true }),
+  });
+  await card.getByRole('button', { name: 'Add to Basket', exact: true }).click();
+  await expectSnackbar(page, name);
+  await expect.poll(() => getCartBadgeCount(page)).toBe(before + 1);
+}
+
+function increaseBasketItemButton(page, name) {
+  return exactBasketRow(page, name).locator('.mat-column-quantity button').nth(1);
+}
+
+async function removeBasketItem(page, name) {
+  const row = exactBasketRow(page, name);
+  await row.locator('.mat-column-remove button').click();
+  await row.waitFor({ state: 'detached' });
+}
+
+async function dismissSnackbar(page) {
+  const close = page.getByRole('button', { name: 'X', exact: true }).last();
+  if (await close.isVisible()) {
+    await close.click();
+    await close.waitFor({ state: 'hidden' });
+  }
+}
+
+async function openCatalog(page) {
+  await page.goto('/#/search');
+  await dismissBasketTestOverlays(page);
+  await page.getByRole('article').first().waitFor({ state: 'visible' });
+}
+
+async function nextCatalogPage(page) {
+  const range = page.getByRole('status');
+  const before = await range.innerText();
+  await page.getByRole('button', { name: 'Next page', exact: true }).click();
+  await expect(range).not.toHaveText(before);
+  await page.getByRole('article').first().waitFor({ state: 'visible' });
+}
+
+async function readCatalog(page) {
+  await openCatalog(page);
+  const range = page.getByRole('status');
+  await expect(range).toHaveText(/\d+\s*[–-]\s*\d+\s+of\s+\d+/);
+  const total = Number((await range.innerText()).match(/of\s+(\d+)/)[1]);
+  await page.getByRole('combobox', { name: 'Items per page:' }).press('Space');
+  const largestPage = page.getByRole('option').last();
+  const pageSize = Number(await largestPage.innerText());
+  await largestPage.click();
+  await expect(page.getByRole('article')).toHaveCount(Math.min(total, pageSize));
+  const products = [];
+
+  while (true) {
+    for (const card of await page.getByRole('article').all()) {
+      products.push({
+        name: await card.getByRole('img').getAttribute('alt'),
+        soldOut: await card.getByText('Sold Out', { exact: true }).isVisible(),
+      });
+    }
+    if (!(await page.getByRole('button', { name: 'Next page', exact: true }).isEnabled())) break;
+    await nextCatalogPage(page);
+  }
+
+  return { products, total };
+}
+
+async function findProductInCatalog(page, name) {
+  await openCatalog(page);
+  const card = page.getByRole('article').filter({
+    has: page.getByText(name, { exact: true }),
+  });
+  while (!(await card.isVisible())) {
+    if (!(await page.getByRole('button', { name: 'Next page', exact: true }).isEnabled())) {
+      throw new Error(`Product not found in catalog: ${name}`);
+    }
+    await nextCatalogPage(page);
+  }
+  return card;
+}
+
+async function getBasketItems(page) {
+  return page.locator('mat-row').evaluateAll((rows) => rows.map((row) => ({
+    name: row.querySelector('.mat-column-product').textContent.trim(),
+    quantity: Number(row.querySelector('.mat-column-quantity').textContent.trim()),
+    unitPrice: Number(row.querySelector('.mat-column-price').textContent.trim().replace('¤', '').replace(',', '.')),
+  })).sort((a, b) => a.name.localeCompare(b.name)));
+}
+
+async function proceedToOrderSummary(page) {
+  await page.getByRole('button', { name: 'Checkout', exact: true }).click();
+  await page.waitForURL(/\/#\/address\/select$/);
+  await page.getByRole('button', { name: 'Add New Address', exact: true }).click();
+
+  for (const [name, value] of Object.entries({
+    Name: 'Lab Test',
+    Country: 'Test Country',
+    'ZIP Code': '123456',
+    Address: 'Test Street 7',
+    City: 'Test City',
+    State: 'Test State',
+  })) {
+    await page.getByRole('textbox', { name, exact: true }).fill(value);
+  }
+  await page.getByRole('spinbutton', { name: 'Mobile Number' }).fill('1234567890');
+  await page.getByRole('button', { name: 'Submit', exact: true }).click();
+  await page.getByRole('radio').check();
+  await page.getByRole('button', { name: 'Continue', exact: true }).click();
+
+  await page.getByRole('row').filter({ hasText: 'One Day Delivery' }).getByRole('radio').check();
+  await page.getByRole('button', { name: 'Proceed to delivery method selection', exact: true }).click();
+  await page.getByRole('button', { name: 'Add new card Add a credit or debit card', exact: true }).click();
+  await page.getByRole('textbox', { name: 'Name', exact: true }).fill('Lab Test');
+  await page.getByRole('spinbutton', { name: 'Card Number' }).fill('4242424242424242');
+  await page.getByLabel('Expiry Month', { exact: true }).selectOption({ label: '12' });
+  const expiryYear = page.getByLabel('Expiry Year', { exact: true });
+  await expiryYear.selectOption(await expiryYear.locator('option').last().getAttribute('value'));
+  await page.getByRole('button', { name: 'Submit', exact: true }).click();
+  await page.getByRole('radio').check();
+  await page.getByRole('button', { name: 'Proceed to review', exact: true }).click();
+  await page.waitForURL(/\/#\/order-summary$/);
+}
+
+function summaryAmount(page, label) {
+  return page.getByRole('row').filter({
+    has: page.getByRole('cell', { name: label, exact: true }),
+  }).getByRole('cell').last();
+}
+
 module.exports = {
   dismissOverlays,
   openHome,
@@ -135,4 +298,15 @@ module.exports = {
   getBasketItemQuantity,
   getBasketTotalPrice,
   decreaseBasketItemQuantity,
+  registerBasketTestUser,
+  openBasketForChecks,
+  addExactProductToBasket,
+  increaseBasketItemButton,
+  removeBasketItem,
+  dismissSnackbar,
+  readCatalog,
+  findProductInCatalog,
+  getBasketItems,
+  proceedToOrderSummary,
+  summaryAmount,
 };

@@ -81,6 +81,28 @@ async function getBasketItemQuantity(page, name) {
   return match ? Number(match[0]) : NaN;
 }
 
+async function getBasketTotalPrice(page) {
+  const text = await page.locator('#price').innerText();
+  const match = text.replace(',', '.').match(/(\d+(?:\.\d+)?)/);
+  return match ? Number(match[1]) : NaN;
+}
+
+async function decreaseBasketItemQuantity(page, name) {
+  const beforeQty = await getBasketItemQuantity(page, name);
+  await basketRow(page, name).locator('.mat-column-quantity button').first().click();
+  await page.waitForFunction(
+    ({ productName, expectedQty }) => {
+      const row = [...document.querySelectorAll('mat-row')].find((el) => el.innerText.includes(productName));
+      if (!row) return false;
+      const quantityText = row.querySelector('.mat-column-quantity')?.innerText || '';
+      const match = quantityText.match(/\d+/);
+      return match ? Number(match[0]) === expectedQty : false;
+    },
+    { productName: name, expectedQty: beforeQty - 1 },
+    { timeout: 10000 },
+  );
+}
+
 function cartButton(page) {
   return page.getByRole('button', { name: 'Show the shopping cart' });
 }
@@ -111,4 +133,6 @@ module.exports = {
   openBasket,
   basketRow,
   getBasketItemQuantity,
+  getBasketTotalPrice,
+  decreaseBasketItemQuantity,
 };

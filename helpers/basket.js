@@ -38,12 +38,15 @@ async function login(page, { email, password }) {
   await dismissOverlays(page);
 }
 
-async function registerAndLogin(page) {
-  const email = `cart-t1-t4-${Date.now()}@example.com`;
-  const password = 'Test123!';
-  await register(page, { email, password });
-  await login(page, { email, password });
-  return { email, password };
+async function registerAndLogin(page, prefix = 'cart') {
+    const unique = `${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
+    const email = `${prefix}-${unique}@example.com`;
+    const password = 'Test123!';
+
+    await register(page, { email, password });
+    await login(page, { email, password });
+
+    return { email, password };
 }
 
 function productCard(page, name) {
@@ -79,15 +82,56 @@ function basketRow(page, name) {
 }
 
 async function getBasketItemQuantity(page, name) {
-  const text = await basketRow(page, name).locator('.mat-column-quantity').innerText();
-  const match = text.match(/\d+/);
-  return match ? Number(match[0]) : NaN;
+    const row = basketRow(page, name);
+
+    if (await row.count() === 0) {
+        return NaN;
+    }
+
+    const text = await row.first().locator('.mat-column-quantity').innerText();
+    const match = text.match(/\d+/);
+
+    return match ? Number(match[0]) : NaN;
+}
+
+async function waitForBasketItemQuantity(page, name, expectedQty) {
+    await page.waitForFunction(
+        ({ productName, expected }) => {
+            const rows = [...document.querySelectorAll('mat-row')];
+            const row = rows.find((el) => el.innerText.includes(productName));
+
+            if (!row) {
+                return expected === 0;
+            }
+
+            const quantityText = row.querySelector('.mat-column-quantity')?.innerText || '';
+            const match = quantityText.match(/\d+/);
+
+            return match ? Number(match[0]) === expected : false;
+        },
+        { productName: name, expected: expectedQty },
+        { timeout: 10000 },
+    );
 }
 
 async function getBasketTotalPrice(page) {
-  const text = await page.locator('#price').innerText();
-  const match = text.replace(',', '.').match(/(\d+(?:\.\d+)?)/);
-  return match ? Number(match[1]) : NaN;
+    const price = page.locator('#price').first();
+
+    if (await price.count() === 0) {
+        return 0;
+    }
+
+    const text = await price.innerText();
+    const match = text.replace(',', '.').match(/(\d+(?:\.\d+)?)/);
+
+    return match ? Number(match[1]) : NaN;
+}
+
+
+async function increaseBasketItemQuantity(page, name) {
+    const beforeQty = await getBasketItemQuantity(page, name);
+    await increaseBasketItemButton(page, name).click();
+    await waitForBasketItemQuantity(page, name, beforeQty + 1);
 }
 
 async function decreaseBasketItemQuantity(page, name) {
@@ -104,6 +148,15 @@ async function decreaseBasketItemQuantity(page, name) {
     { productName: name, expectedQty: beforeQty - 1 },
     { timeout: 10000 },
   );
+}
+
+async function tryDecreaseBasketItemQuantity(page, name) {
+    const row = basketRow(page, name).first();
+    const minusButton = row.locator('.mat-column-quantity button').first();
+
+    if (await minusButton.isEnabled()) {
+        await minusButton.click();
+    }
 }
 
 function cartButton(page) {
@@ -281,30 +334,26 @@ function summaryAmount(page, label) {
 }
 
 module.exports = {
-  dismissOverlays,
-  openHome,
-  register,
-  login,
-  registerAndLogin,
-  productCard,
-  addProductToBasket,
-  expectSnackbar,
-  cartButton,
-  getCartBadgeCount,
-  openBasket,
-  basketRow,
-  getBasketItemQuantity,
-  getBasketTotalPrice,
-  decreaseBasketItemQuantity,
-  registerBasketTestUser,
-  openBasketForChecks,
-  addExactProductToBasket,
-  increaseBasketItemButton,
-  removeBasketItem,
-  dismissSnackbar,
-  readCatalog,
-  findProductInCatalog,
-  getBasketItems,
-  proceedToOrderSummary,
-  summaryAmount,
+    login,
+    registerAndLogin,
+    addProductToBasket,
+    getCartBadgeCount,
+    openBasket,
+    basketRow,
+    getBasketItemQuantity,
+    getBasketTotalPrice,
+    decreaseBasketItemQuantity,
+    increaseBasketItemQuantity,
+    tryDecreaseBasketItemQuantity,
+    registerBasketTestUser,
+    openBasketForChecks,
+    addExactProductToBasket,
+    increaseBasketItemButton,
+    removeBasketItem,
+    dismissSnackbar,
+    readCatalog,
+    findProductInCatalog,
+    getBasketItems,
+    proceedToOrderSummary,
+    summaryAmount,
 };

@@ -19,8 +19,14 @@ async function register(page, { email, password }) {
   await page.getByRole('textbox', { name: 'Field for the password' }).fill(password);
   await page.getByRole('textbox', { name: 'Field to confirm the password' }).fill(password);
 
-  await page.getByRole('combobox', { name: 'Selection list for the security question' }).click();
-  await page.getByRole('option').first().click();
+  const question = page.getByRole('combobox', { name: 'Selection list for the security question' });
+  const firstOption = page.getByRole('option').first();
+  // The field can receive clicks before Juice Shop finishes loading its options.
+  await expect(async () => {
+    if (await question.getAttribute('aria-expanded') !== 'true') await question.click();
+    await expect(firstOption).toBeVisible({ timeout: 500 });
+  }).toPass({ timeout: 5000 });
+  await firstOption.click();
   await page.getByRole('textbox', { name: 'Field for the answer to the security question' }).fill('test-answer');
 
   await page.getByRole('button', { name: 'Button to complete the registration' }).click();
@@ -29,13 +35,13 @@ async function register(page, { email, password }) {
 
 async function login(page, { email, password }) {
   await page.goto('/#/login');
-  await dismissOverlays(page);
+  await dismissBasketTestOverlays(page);
 
   await page.getByRole('textbox', { name: 'Text field for the login email' }).fill(email);
   await page.getByRole('textbox', { name: 'Text field for the login password' }).fill(password);
   await page.getByRole('button', { name: 'Login', exact: true }).click();
   await page.waitForURL(/\/#\/search/);
-  await dismissOverlays(page);
+  await dismissBasketTestOverlays(page);
 }
 
 async function registerAndLogin(page) {
@@ -119,11 +125,11 @@ async function getCartBadgeCount(page) {
 async function openBasket(page) {
   await cartButton(page).click();
   await page.waitForURL(/\/#\/basket/);
-  await dismissOverlays(page);
+  await dismissBasketTestOverlays(page);
 }
 
 async function registerBasketTestUser(page) {
-  const email = `cart-t9-t12-${randomUUID()}@example.com`;
+  const email = `cart-${randomUUID()}@example.com`;
   const password = 'Test123!';
   await register(page, { email, password });
   await login(page, { email, password });
@@ -138,10 +144,11 @@ async function dismissBasketTestOverlays(page) {
   }
 }
 
-async function openBasketForChecks(page) {
-  await cartButton(page).click();
-  await page.waitForURL(/\/#\/basket/);
-  await dismissBasketTestOverlays(page);
+async function expectEmptyBasket(page) {
+  await expect(page.locator('mat-row')).toHaveCount(0);
+  await expect.poll(() => getBasketTotalPrice(page)).toBe(0);
+  await expect.poll(() => getCartBadgeCount(page)).toBe(0);
+  await expect(page.getByRole('button', { name: 'Checkout', exact: true })).toBeDisabled();
 }
 
 function exactBasketRow(page, name) {
@@ -297,7 +304,8 @@ module.exports = {
   getBasketTotalPrice,
   decreaseBasketItemQuantity,
   registerBasketTestUser,
-  openBasketForChecks,
+  openBasketForChecks: openBasket,
+  expectEmptyBasket,
   addExactProductToBasket,
   increaseBasketItemButton,
   removeBasketItem,

@@ -106,7 +106,6 @@ async function findUpperBoundary(page, name) {
     /You can order only up to \d+ items of this product\.|We are out of stock! Sorry for the inconvenience\./,
   );
 
-  // Default Juice Shop 20.5.0 stock is at most 99 for randomly seeded products.
   for (let attempt = 0; attempt < 100; attempt++) {
     const quantityBefore = await getBasketItemQuantity(page, name);
     const totalBefore = await getBasketTotalPrice(page);

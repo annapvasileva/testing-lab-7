@@ -122,8 +122,6 @@ async function openBasket(page) {
   await dismissOverlays(page);
 }
 
-// Helpers for T-9–T-12.
-
 async function registerBasketTestUser(page) {
   const email = `cart-t9-t12-${randomUUID()}@example.com`;
   const password = 'Test123!';

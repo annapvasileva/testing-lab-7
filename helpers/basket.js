@@ -43,10 +43,45 @@ async function registerAndLogin(page) {
   return { email, password };
 }
 
+function productCard(page, name) {
+  return page.locator('mat-card').filter({ hasText: name });
+}
+
+async function addProductToBasket(page, name) {
+  await productCard(page, name).getByRole('button', { name: 'Add to Basket' }).click();
+  await expectSnackbar(page, name);
+}
+
+async function expectSnackbar(page, name) {
+  await page.getByText(`Placed ${name} into basket.`).first().waitFor({ state: 'visible', timeout: 10000 });
+}
+
+function cartButton(page) {
+  return page.getByRole('button', { name: 'Show the shopping cart' });
+}
+
+async function getCartBadgeCount(page) {
+  const text = await cartButton(page).innerText();
+  const match = text.match(/(\d+)\s*$/);
+  return match ? Number(match[1]) : NaN;
+}
+
+async function openBasket(page) {
+  await cartButton(page).click();
+  await page.waitForURL(/\/#\/basket/);
+  await dismissOverlays(page);
+}
+
 module.exports = {
   dismissOverlays,
   openHome,
   register,
   login,
   registerAndLogin,
+  productCard,
+  addProductToBasket,
+  expectSnackbar,
+  cartButton,
+  getCartBadgeCount,
+  openBasket,
 };

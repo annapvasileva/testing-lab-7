@@ -47,13 +47,38 @@ function productCard(page, name) {
   return page.locator('mat-card').filter({ hasText: name });
 }
 
+function escapeRegExp(value) {
+  return value.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+}
+
 async function addProductToBasket(page, name) {
+  const before = await getCartBadgeCount(page);
   await productCard(page, name).getByRole('button', { name: 'Add to Basket' }).click();
   await expectSnackbar(page, name);
+  await page.waitForFunction(
+    (count) => {
+      const text = document.querySelector('button[aria-label="Show the shopping cart"]')?.innerText || '';
+      const match = text.match(/(\d+)\s*$/);
+      return match ? Number(match[1]) === count : false;
+    },
+    before + 1,
+    { timeout: 10000 },
+  );
 }
 
 async function expectSnackbar(page, name) {
-  await page.getByText(`Placed ${name} into basket.`).first().waitFor({ state: 'visible', timeout: 10000 });
+  const pattern = new RegExp(`(Placed ${escapeRegExp(name)} into basket\\.|Added another ${escapeRegExp(name)} to basket\\.)`);
+  await page.getByText(pattern).first().waitFor({ state: 'visible', timeout: 10000 });
+}
+
+function basketRow(page, name) {
+  return page.locator('mat-row').filter({ hasText: name });
+}
+
+async function getBasketItemQuantity(page, name) {
+  const text = await basketRow(page, name).locator('.mat-column-quantity').innerText();
+  const match = text.match(/\d+/);
+  return match ? Number(match[0]) : NaN;
 }
 
 function cartButton(page) {
@@ -84,4 +109,6 @@ module.exports = {
   cartButton,
   getCartBadgeCount,
   openBasket,
+  basketRow,
+  getBasketItemQuantity,
 };

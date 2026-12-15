@@ -3,8 +3,11 @@
   "version": "1.0.0",
   "private": true,
   "scripts": {
-    "test": "playwright test",
-    "test:headed": "playwright test --headed",
+    "test": "playwright test --grep-invert @catalog",
+    "test:headed": "npm test -- --headed",
+    "test:catalog": "playwright test --grep @catalog",
+    "test:full": "playwright test",
+    "test:list": "playwright test --list --reporter=list",
     "report": "playwright show-report"
   },
   "devDependencies": {

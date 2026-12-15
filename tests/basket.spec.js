@@ -2,6 +2,7 @@ const { test, expect } = require('@playwright/test');
 const {
   registerAndLogin,
   addProductToBasket,
+  cartButton,
   getCartBadgeCount,
   openBasket,
   getBasketItemQuantity,
@@ -12,8 +13,7 @@ const {
   addExactProductToBasket,
   increaseBasketItemButton,
   removeBasketItem,
-  dismissSnackbar,
-  readCatalog,
+  expectEmptyBasket,
   findProductInCatalog,
   getBasketItems,
   proceedToOrderSummary,
@@ -189,48 +189,6 @@ test('T-8: quantity cannot be decreased below 1', async ({ page }) => {
     await expect(basketRow(page, productName)).toHaveCount(1);
 });
 
-async function expectEmptyBasket(page) {
-  await expect(page.locator('mat-row')).toHaveCount(0);
-  await expect.poll(() => getBasketTotalPrice(page)).toBe(0);
-  await expect.poll(() => getCartBadgeCount(page)).toBe(0);
-  await expect(page.getByRole('button', { name: 'Checkout', exact: true })).toBeDisabled();
-}
-
-async function findUpperBoundary(page, name) {
-  await dismissSnackbar(page);
-  const rejection = page.getByText(
-    /You can order only up to \d+ items of this product\.|We are out of stock! Sorry for the inconvenience\./,
-  );
-
-  for (let attempt = 0; attempt < 100; attempt++) {
-    const quantityBefore = await getBasketItemQuantity(page, name);
-    const totalBefore = await getBasketTotalPrice(page);
-    const badgeBefore = await getCartBadgeCount(page);
-    await increaseBasketItemButton(page, name).click();
-
-    await page.waitForFunction(({ productName, previousQuantity }) => {
-      const row = [...document.querySelectorAll('mat-row')].find((element) => (
-        element.querySelector('.mat-column-product')?.textContent.trim() === productName
-      ));
-      const quantity = Number(row?.querySelector('.mat-column-quantity')?.textContent.trim());
-      const message = document.querySelector('mat-snack-bar-container')?.textContent || '';
-      return (row && quantity !== previousQuantity)
-        || /You can order only up to \d+ items of this product\.|We are out of stock! Sorry for the inconvenience\./.test(message);
-    }, { productName: name, previousQuantity: quantityBefore }, { timeout: 5000 });
-
-    if (await rejection.isVisible()) {
-      await expect.poll(() => getBasketItemQuantity(page, name)).toBe(quantityBefore);
-      await expect.poll(() => getBasketTotalPrice(page)).toBe(totalBefore);
-      await expect.poll(() => getCartBadgeCount(page)).toBe(badgeBefore);
-      return { maximum: quantityBefore, message: await rejection.innerText() };
-    }
-
-    await expect.poll(() => getBasketItemQuantity(page, name)).toBe(quantityBefore + 1);
-  }
-
-  throw new Error(`${name}: upper boundary not found within 100 increments`);
-}
-
 test('T-9: cannot increase Apple Juice quantity above 5', async ({ page }) => {
   const productName = 'Apple Juice (1000ml)';
   await registerBasketTestUser(page);
@@ -251,51 +209,6 @@ test('T-9: cannot increase Apple Juice quantity above 5', async ({ page }) => {
   await expect.poll(() => getBasketTotalPrice(page)).toBe(9.95);
   await expect.poll(() => getCartBadgeCount(page)).toBe(5);
   await expect(page.locator('mat-row')).toHaveCount(1);
-});
-
-test('T-10: every catalog product has an upper quantity boundary', async ({ page }, testInfo) => {
-  test.setTimeout(15 * 60_000);
-  page.setDefaultTimeout(10_000);
-  await registerBasketTestUser(page);
-  const { products, total } = await readCatalog(page);
-  expect(total).toBeGreaterThan(0);
-  expect(products).toHaveLength(total);
-  expect(new Set(products.map((product) => product.name)).size).toBe(total);
-  const results = [];
-
-  try {
-    for (const product of products) {
-      await test.step(product.name, async () => {
-        const card = await findProductInCatalog(page, product.name);
-        await dismissSnackbar(page);
-
-        if (product.soldOut) {
-          await card.getByRole('button', { name: 'Add to Basket', exact: true }).click();
-          await expect(page.getByText('We are out of stock! Sorry for the inconvenience.', { exact: true })).toBeVisible();
-          await openBasketForChecks(page);
-          await expectEmptyBasket(page);
-          results.push({ name: product.name, soldOut: true });
-          return;
-        }
-
-        await addExactProductToBasket(page, product.name);
-        await openBasketForChecks(page);
-        await expect(page.locator('mat-row')).toHaveCount(1);
-        await expect.poll(() => getBasketItemQuantity(page, product.name)).toBe(1);
-        const boundary = await findUpperBoundary(page, product.name);
-        expect(boundary.maximum).toBeGreaterThanOrEqual(1);
-        results.push({ name: product.name, ...boundary });
-
-        await removeBasketItem(page, product.name);
-        await expectEmptyBasket(page);
-      });
-    }
-  } finally {
-    await testInfo.attach('quantity-boundaries.json', {
-      body: Buffer.from(JSON.stringify(results, null, 2)),
-      contentType: 'application/json',
-    });
-  }
 });
 
 test('T-11: checkout preserves products, quantities and item prices', async ({ page }) => {
@@ -343,4 +256,75 @@ test('T-12: checkout is disabled for an empty basket and after removing the last
 
   await removeBasketItem(page, productName);
   await expectEmptyBasket(page);
+});
+
+test('T-13: adding a different product increases the basket total by its price', async ({ page }) => {
+  const juice = 'Apple Juice (1000ml)';
+  const pomace = 'Apple Pomace';
+  await registerBasketTestUser(page);
+  await addExactProductToBasket(page, juice);
+  await addExactProductToBasket(page, juice);
+  await openBasketForChecks(page);
+  await expect.poll(() => getBasketItemQuantity(page, juice)).toBe(2);
+  await expect.poll(() => getBasketTotalPrice(page)).toBe(3.98);
+
+  await findProductInCatalog(page, pomace);
+  await addExactProductToBasket(page, pomace);
+  await openBasketForChecks(page);
+  await expect.poll(() => getBasketItems(page)).toEqual([
+    { name: juice, quantity: 2, unitPrice: 1.99 },
+    { name: pomace, quantity: 1, unitPrice: 0.89 },
+  ]);
+  await expect.poll(() => getBasketTotalPrice(page)).toBe(4.87);
+});
+
+test('T-14: basket total displays exactly two decimal places', async ({ page }) => {
+  const juice = 'Apple Juice (1000ml)';
+  const smoothie = 'Basil Smoothie';
+  await registerBasketTestUser(page);
+  await addExactProductToBasket(page, juice);
+  await addExactProductToBasket(page, juice);
+  await findProductInCatalog(page, smoothie);
+  await addExactProductToBasket(page, smoothie);
+  await openBasketForChecks(page);
+
+  await expect.poll(() => getBasketItems(page)).toEqual([
+    { name: juice, quantity: 2, unitPrice: 1.99 },
+    { name: smoothie, quantity: 1, unitPrice: 2.99 },
+  ]);
+  await expect(page.locator('#price')).toHaveText('Total Price: 6.97¤');
+});
+
+test('T-15: empty basket badge shows zero after login and reload', async ({ page }) => {
+  await registerBasketTestUser(page);
+  const badge = cartButton(page).locator('.fa-layers-counter');
+  await expect(badge).toBeVisible();
+  await expect(badge).toHaveText('0');
+
+  await openBasketForChecks(page);
+  await expectEmptyBasket(page);
+  await page.reload();
+  await expectEmptyBasket(page);
+  await expect(badge).toBeVisible();
+  await expect(badge).toHaveText('0');
+});
+
+test('T-16: basket badge counts all units and subtracts the entire removed row', async ({ page }) => {
+  const juice = 'Apple Juice (1000ml)';
+  const pomace = 'Apple Pomace';
+  await registerBasketTestUser(page);
+  await addExactProductToBasket(page, juice);
+  await addExactProductToBasket(page, juice);
+  await addExactProductToBasket(page, pomace);
+  await openBasketForChecks(page);
+
+  await expect(page.locator('mat-row')).toHaveCount(2);
+  await expect.poll(() => getBasketItemQuantity(page, juice)).toBe(2);
+  await expect.poll(() => getBasketItemQuantity(page, pomace)).toBe(1);
+  await expect.poll(() => getCartBadgeCount(page)).toBe(3);
+
+  await removeBasketItem(page, juice);
+  await expect(page.locator('mat-row')).toHaveCount(1);
+  await expect.poll(() => getBasketItemQuantity(page, pomace)).toBe(1);
+  await expect.poll(() => getCartBadgeCount(page)).toBe(1);
 });

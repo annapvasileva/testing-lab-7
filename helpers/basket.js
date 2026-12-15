@@ -19,8 +19,14 @@ async function register(page, { email, password }) {
   await page.getByRole('textbox', { name: 'Field for the password' }).fill(password);
   await page.getByRole('textbox', { name: 'Field to confirm the password' }).fill(password);
 
-  await page.getByRole('combobox', { name: 'Selection list for the security question' }).click();
-  await page.getByRole('option').first().click();
+  const question = page.getByRole('combobox', { name: 'Selection list for the security question' });
+  const firstOption = page.getByRole('option').first();
+  // The field can receive clicks before Juice Shop finishes loading its options.
+  await expect(async () => {
+    if (await question.getAttribute('aria-expanded') !== 'true') await question.click();
+    await expect(firstOption).toBeVisible({ timeout: 500 });
+  }).toPass({ timeout: 5000 });
+  await firstOption.click();
   await page.getByRole('textbox', { name: 'Field for the answer to the security question' }).fill('test-answer');
 
   await page.getByRole('button', { name: 'Button to complete the registration' }).click();
@@ -29,24 +35,21 @@ async function register(page, { email, password }) {
 
 async function login(page, { email, password }) {
   await page.goto('/#/login');
-  await dismissOverlays(page);
+  await dismissBasketTestOverlays(page);
 
   await page.getByRole('textbox', { name: 'Text field for the login email' }).fill(email);
   await page.getByRole('textbox', { name: 'Text field for the login password' }).fill(password);
   await page.getByRole('button', { name: 'Login', exact: true }).click();
   await page.waitForURL(/\/#\/search/);
-  await dismissOverlays(page);
+  await dismissBasketTestOverlays(page);
 }
 
-async function registerAndLogin(page, prefix = 'cart') {
-    const unique = `${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
-    const email = `${prefix}-${unique}@example.com`;
-    const password = 'Test123!';
-
-    await register(page, { email, password });
-    await login(page, { email, password });
-
-    return { email, password };
+async function registerAndLogin(page) {
+  const email = `cart-t1-t4-${Date.now()}@example.com`;
+  const password = 'Test123!';
+  await register(page, { email, password });
+  await login(page, { email, password });
+  return { email, password };
 }
 
 function productCard(page, name) {
@@ -82,16 +85,9 @@ function basketRow(page, name) {
 }
 
 async function getBasketItemQuantity(page, name) {
-    const row = basketRow(page, name);
-
-    if (await row.count() === 0) {
-        return NaN;
-    }
-
-    const text = await row.first().locator('.mat-column-quantity').innerText();
-    const match = text.match(/\d+/);
-
-    return match ? Number(match[0]) : NaN;
+  const text = await basketRow(page, name).locator('.mat-column-quantity').innerText();
+  const match = text.match(/\d+/);
+  return match ? Number(match[0]) : NaN;
 }
 
 async function waitForBasketItemQuantity(page, name, expectedQty) {
@@ -115,16 +111,9 @@ async function waitForBasketItemQuantity(page, name, expectedQty) {
 }
 
 async function getBasketTotalPrice(page) {
-    const price = page.locator('#price').first();
-
-    if (await price.count() === 0) {
-        return 0;
-    }
-
-    const text = await price.innerText();
-    const match = text.replace(',', '.').match(/(\d+(?:\.\d+)?)/);
-
-    return match ? Number(match[1]) : NaN;
+  const text = await page.locator('#price').innerText();
+  const match = text.replace(',', '.').match(/(\d+(?:\.\d+)?)/);
+  return match ? Number(match[1]) : NaN;
 }
 
 
@@ -172,11 +161,11 @@ async function getCartBadgeCount(page) {
 async function openBasket(page) {
   await cartButton(page).click();
   await page.waitForURL(/\/#\/basket/);
-  await dismissOverlays(page);
+  await dismissBasketTestOverlays(page);
 }
 
 async function registerBasketTestUser(page) {
-  const email = `cart-t9-t12-${randomUUID()}@example.com`;
+  const email = `cart-${randomUUID()}@example.com`;
   const password = 'Test123!';
   await register(page, { email, password });
   await login(page, { email, password });
@@ -191,10 +180,11 @@ async function dismissBasketTestOverlays(page) {
   }
 }
 
-async function openBasketForChecks(page) {
-  await cartButton(page).click();
-  await page.waitForURL(/\/#\/basket/);
-  await dismissBasketTestOverlays(page);
+async function expectEmptyBasket(page) {
+  await expect(page.locator('mat-row')).toHaveCount(0);
+  await expect.poll(() => getBasketTotalPrice(page)).toBe(0);
+  await expect.poll(() => getCartBadgeCount(page)).toBe(0);
+  await expect(page.getByRole('button', { name: 'Checkout', exact: true })).toBeDisabled();
 }
 
 function exactBasketRow(page, name) {
@@ -334,26 +324,33 @@ function summaryAmount(page, label) {
 }
 
 module.exports = {
-    login,
-    registerAndLogin,
-    addProductToBasket,
-    getCartBadgeCount,
-    openBasket,
-    basketRow,
-    getBasketItemQuantity,
-    getBasketTotalPrice,
-    decreaseBasketItemQuantity,
-    increaseBasketItemQuantity,
-    tryDecreaseBasketItemQuantity,
-    registerBasketTestUser,
-    openBasketForChecks,
-    addExactProductToBasket,
-    increaseBasketItemButton,
-    removeBasketItem,
-    dismissSnackbar,
-    readCatalog,
-    findProductInCatalog,
-    getBasketItems,
-    proceedToOrderSummary,
-    summaryAmount,
+  dismissOverlays,
+  openHome,
+  register,
+  login,
+  registerAndLogin,
+  productCard,
+  addProductToBasket,
+  expectSnackbar,
+  cartButton,
+  getCartBadgeCount,
+  openBasket,
+  basketRow,
+  getBasketItemQuantity,
+  getBasketTotalPrice,
+  decreaseBasketItemQuantity,
+  increaseBasketItemQuantity,
+  tryDecreaseBasketItemQuantity,
+  registerBasketTestUser,
+  openBasketForChecks: openBasket,
+  expectEmptyBasket,
+  addExactProductToBasket,
+  increaseBasketItemButton,
+  removeBasketItem,
+  dismissSnackbar,
+  readCatalog,
+  findProductInCatalog,
+  getBasketItems,
+  proceedToOrderSummary,
+  summaryAmount,
 };

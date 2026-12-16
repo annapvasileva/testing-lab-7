@@ -99,7 +99,7 @@ test('T-4: decrease quantity by one reduces total price', async ({ page }) => {
 test('T-5: increase quantity from 1 to 2 updates quantity, total price and badge', async ({ page }) => {
     const productName = 'Apple Juice (1000ml)';
 
-    await registerAndLogin(page, 'cart-t5');
+    await registerAndLogin(page);
 
     await addProductToBasket(page, productName);
 
@@ -122,7 +122,7 @@ test('T-5: increase quantity from 1 to 2 updates quantity, total price and badge
 test('T-6: remove all units of a product using delete button', async ({ page }) => {
     const productName = 'Apple Juice (1000ml)';
 
-    await registerAndLogin(page, 'cart-t6');
+    await registerAndLogin(page);
 
     await addProductToBasket(page, productName);
     await addProductToBasket(page, productName);
@@ -143,7 +143,7 @@ test('T-6: remove all units of a product using delete button', async ({ page }) 
 test('T-7: decrease quantity from 5 to 4 updates total price correctly', async ({ page }) => {
     const productName = 'Apple Juice (1000ml)';
 
-    await registerAndLogin(page, 'cart-t7');
+    await registerAndLogin(page);
 
     for (let i = 0; i < 5; i++) {
         await addProductToBasket(page, productName);
@@ -169,7 +169,7 @@ test('T-7: decrease quantity from 5 to 4 updates total price correctly', async (
 test('T-8: quantity cannot be decreased below 1', async ({ page }) => {
     const productName = 'Apple Juice (1000ml)';
 
-    await registerAndLogin(page, 'cart-t8');
+    await registerAndLogin(page);
 
     await addProductToBasket(page, productName);
 

@@ -1,5 +1,5 @@
 ```
-PS D:\Рабочий стол\testing7lab> npm run test:full                                                                                            
+npm run test:full
 
 > testing-lab-7@1.0.0 test:full
 > playwright test
@@ -7,24 +7,23 @@ PS D:\Рабочий стол\testing7lab> npm run test:full
 
 Running 17 tests using 2 workers
 
-  ok  1 tests\basket.spec.js:26:1 › smoke: after login Add to Basket is visible (2.7s)
-      2 tests\basket-catalog.spec.js:51:1 › T-10: every catalog product has an upper quantity boundary › Berry Juice (1000ml) @catalog
-  ok  3 tests\basket.spec.js:31:1 › T-1: add product to empty basket from product list (2.5s)
-  ok  4 tests\basket.spec.js:45:1 › T-2: add different product to non-empty basket (3.2s)
-  ok  5 tests\basket.spec.js:62:1 › T-3: add same product again increases quantity (3.0s)
-  ok  6 tests\basket.spec.js:79:1 › T-4: decrease quantity by one reduces total price (3.8s)
-  ok  7 tests\basket.spec.js:99:1 › T-5: increase quantity from 1 to 2 updates quantity, total price and badge (3.6s)
-  ok  8 tests\basket.spec.js:122:1 › T-6: remove all units of a product using delete button (3.6s)
-  ok  9 tests\basket.spec.js:143:1 › T-7: decrease quantity from 5 to 4 updates total price correctly (4.8s)
-  ok 10 tests\basket.spec.js:169:1 › T-8: quantity cannot be decreased below 1 (3.1s)
-  ok 11 tests\basket.spec.js:192:1 › T-9: cannot increase Apple Juice quantity above 5 (4.6s)
-  ok 12 tests\basket.spec.js:214:1 › T-11: checkout preserves products, quantities and item prices (10.3s)
-  ok 13 tests\basket.spec.js:244:1 › T-12: checkout is disabled for an empty basket and after removing the last item (3.5s)
-  ok 14 tests\basket.spec.js:261:1 › T-13: adding a different product increases the basket total by its price (4.2s)
-  x  15 tests\basket.spec.js:281:1 › T-14: basket total displays exactly two decimal places (8.9s)
-  ok  2 tests\basket-catalog.spec.js:51:1 › T-10: every catalog product has an upper quantity boundary @catalog (9.4m)
-  ok 16 tests\basket.spec.js:298:1 › T-15: empty basket badge shows zero after login and reload (2.5s)
-  ok 17 tests\basket.spec.js:312:1 › T-16: basket badge counts all units and subtracts the entire removed row (4.1s)
+  ok  2 tests\basket.spec.js:26:1 › smoke: after login Add to Basket is visible (6.4s)
+  ok  3 tests\basket.spec.js:31:1 › T-1: add product to empty basket from product list (7.4s)
+  ok  4 tests\basket.spec.js:45:1 › T-2: add different product to non-empty basket (6.7s)
+  ok  5 tests\basket.spec.js:62:1 › T-3: add same product again increases quantity (7.5s)
+  ok  6 tests\basket.spec.js:79:1 › T-4: decrease quantity by one reduces total price (6.6s)
+  ok  7 tests\basket.spec.js:99:1 › T-5: increase quantity from 1 to 2 updates quantity, total price and badge (8.0s)
+  ok  8 tests\basket.spec.js:122:1 › T-6: remove all units of a product using delete button (9.7s)
+  ok  9 tests\basket.spec.js:143:1 › T-7: decrease quantity from 5 to 4 updates total price correctly (11.7s)
+  ok 10 tests\basket.spec.js:169:1 › T-8: quantity cannot be decreased below 1 (4.4s)
+  ok 11 tests\basket.spec.js:192:1 › T-9: cannot increase Apple Juice quantity above 5 (6.4s)
+  ok 12 tests\basket.spec.js:214:1 › T-11: checkout preserves products, quantities and item prices (13.6s)
+  ok 13 tests\basket.spec.js:244:1 › T-12: checkout is disabled for an empty basket and after removing the last item (5.6s)
+  ok 14 tests\basket.spec.js:261:1 › T-13: adding a different product increases the basket total by its price (5.5s)
+  x  15 tests\basket.spec.js:281:1 › T-14: basket total displays exactly two decimal places (10.0s)
+  ok 16 tests\basket.spec.js:298:1 › T-15: empty basket badge shows zero after login and reload (6.3s)
+  ok 17 tests\basket.spec.js:312:1 › T-16: basket badge counts all units and subtracts the entire removed row (11.7s)
+  ok  1 tests\basket-catalog.spec.js:53:1 › T-10: every catalog product has an upper quantity boundary @catalog (15.1m)
 
 
   1) tests\basket.spec.js:281:1 › T-14: basket total displays exactly two decimal places ───────────
@@ -50,7 +49,7 @@ Running 17 tests using 2 workers
       296 | });
       297 |
       298 | test('T-15: empty basket badge shows zero after login and reload', async ({ page }) => {
-        at D:\Рабочий стол\testing7lab\tests\basket.spec.js:295:40
+        at tests\basket.spec.js:295:40
 
     attachment #1: screenshot (image/png) ──────────────────────────────────────────────────────────
     test-results\basket-T-14-basket-total-displays-exactly-two-decimal-places\test-failed-1.png
@@ -66,14 +65,9 @@ Running 17 tests using 2 workers
 
     ────────────────────────────────────────────────────────────────────────────────────────────────
 
-  Slow test file: tests\basket-catalog.spec.js (9.4m)
+  Slow test file: tests\basket-catalog.spec.js (15.1m)
   Consider running tests from slow files in parallel. See: https://playwright.dev/docs/test-parallel
   1 failed
     tests\basket.spec.js:281:1 › T-14: basket total displays exactly two decimal places ────────────
-  16 passed (9.5m)
-
-To open last HTML report run:
-
-  npx playwright show-report
-
+  16 passed (15.1m)
 ```

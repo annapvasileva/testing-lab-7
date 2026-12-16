@@ -39,10 +39,12 @@ async function findUpperBoundary(page, name) {
     if (await rejection.isVisible()) {
       await expect.poll(() => getBasketItemQuantity(page, name)).toBe(quantityBefore);
       await expect.poll(() => getBasketTotalPrice(page)).toBe(totalBefore);
+      await expect.poll(() => getCartBadgeCount(page)).toBe(badgeBefore);
       return { maximum: quantityBefore, message: await rejection.innerText() };
     }
 
     await expect.poll(() => getBasketItemQuantity(page, name)).toBe(quantityBefore + 1);
+    await expect.poll(() => getCartBadgeCount(page)).toBe(badgeBefore + 1);
   }
 
   throw new Error(`${name}: upper boundary not found within 100 increments`);

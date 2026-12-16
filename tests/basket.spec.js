@@ -18,6 +18,9 @@ const {
   getBasketItems,
   proceedToOrderSummary,
   summaryAmount,
+  increaseBasketItemQuantity,
+  tryDecreaseBasketItemQuantity,
+  basketRow,
 } = require('../helpers/basket');
 
 test('smoke: after login Add to Basket is visible', async ({ page }) => {
@@ -91,6 +94,99 @@ test('T-4: decrease quantity by one reduces total price', async ({ page }) => {
   await expect.poll(() => getBasketTotalPrice(page)).toBeLessThan(totalBefore);
   await expect.poll(() => getBasketTotalPrice(page)).toBe(1.99);
   await expect.poll(() => getCartBadgeCount(page)).toBe(1);
+});
+
+test('T-5: increase quantity from 1 to 2 updates quantity, total price and badge', async ({ page }) => {
+    const productName = 'Apple Juice (1000ml)';
+
+    await registerAndLogin(page);
+
+    await addProductToBasket(page, productName);
+
+    await openBasket(page);
+
+    await expect.poll(() => getBasketItemQuantity(page, productName)).toBe(1);
+
+    const totalBefore = await getBasketTotalPrice(page);
+    expect(totalBefore).toBe(1.99);
+
+    await increaseBasketItemQuantity(page, productName);
+
+    await expect.poll(() => getBasketItemQuantity(page, productName)).toBe(2);
+    await expect.poll(() => getBasketTotalPrice(page)).toBe(3.98);
+    await expect.poll(() => getCartBadgeCount(page)).toBe(2);
+
+    await expect(basketRow(page, productName)).toHaveCount(1);
+});
+
+test('T-6: remove all units of a product using delete button', async ({ page }) => {
+    const productName = 'Apple Juice (1000ml)';
+
+    await registerAndLogin(page);
+
+    await addProductToBasket(page, productName);
+    await addProductToBasket(page, productName);
+
+    await openBasket(page);
+
+    await expect.poll(() => getBasketItemQuantity(page, productName)).toBe(2);
+    await expect.poll(() => getBasketTotalPrice(page)).toBe(3.98);
+    await expect.poll(() => getCartBadgeCount(page)).toBe(2);
+
+    await removeBasketItem(page, productName);
+
+    await expect(basketRow(page, productName)).toHaveCount(0);
+    await expect.poll(() => getCartBadgeCount(page)).toBe(0);
+    await expect.poll(() => getBasketTotalPrice(page)).toBe(0);
+});
+
+test('T-7: decrease quantity from 5 to 4 updates total price correctly', async ({ page }) => {
+    const productName = 'Apple Juice (1000ml)';
+
+    await registerAndLogin(page);
+
+    for (let i = 0; i < 5; i++) {
+        await addProductToBasket(page, productName);
+    }
+
+    await openBasket(page);
+
+    await expect.poll(() => getBasketItemQuantity(page, productName)).toBe(5);
+
+    await expect.poll(() => getBasketTotalPrice(page)).toBe(9.95);
+
+    await decreaseBasketItemQuantity(page, productName);
+
+    await expect.poll(() => getBasketItemQuantity(page, productName)).toBe(4);
+
+    await expect.poll(() => getBasketTotalPrice(page)).toBe(7.96);
+
+    await expect.poll(() => getCartBadgeCount(page)).toBe(4);
+
+    await expect(basketRow(page, productName)).toHaveCount(1);
+});
+
+test('T-8: quantity cannot be decreased below 1', async ({ page }) => {
+    const productName = 'Apple Juice (1000ml)';
+
+    await registerAndLogin(page);
+
+    await addProductToBasket(page, productName);
+
+    await openBasket(page);
+
+    await expect.poll(() => getBasketItemQuantity(page, productName)).toBe(1);
+
+    const totalBefore = await getBasketTotalPrice(page);
+    expect(totalBefore).toBe(1.99);
+
+    await tryDecreaseBasketItemQuantity(page, productName);
+
+    await expect.poll(() => getBasketItemQuantity(page, productName)).toBe(1);
+    await expect.poll(() => getBasketTotalPrice(page)).toBe(totalBefore);
+    await expect.poll(() => getCartBadgeCount(page)).toBe(1);
+
+    await expect(basketRow(page, productName)).toHaveCount(1);
 });
 
 test('T-9: cannot increase Apple Juice quantity above 5', async ({ page }) => {

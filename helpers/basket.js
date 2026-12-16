@@ -90,10 +90,37 @@ async function getBasketItemQuantity(page, name) {
   return match ? Number(match[0]) : NaN;
 }
 
+async function waitForBasketItemQuantity(page, name, expectedQty) {
+    await page.waitForFunction(
+        ({ productName, expected }) => {
+            const rows = [...document.querySelectorAll('mat-row')];
+            const row = rows.find((el) => el.innerText.includes(productName));
+
+            if (!row) {
+                return expected === 0;
+            }
+
+            const quantityText = row.querySelector('.mat-column-quantity')?.innerText || '';
+            const match = quantityText.match(/\d+/);
+
+            return match ? Number(match[0]) === expected : false;
+        },
+        { productName: name, expected: expectedQty },
+        { timeout: 10000 },
+    );
+}
+
 async function getBasketTotalPrice(page) {
   const text = await page.locator('#price').innerText();
   const match = text.replace(',', '.').match(/(\d+(?:\.\d+)?)/);
   return match ? Number(match[1]) : NaN;
+}
+
+
+async function increaseBasketItemQuantity(page, name) {
+    const beforeQty = await getBasketItemQuantity(page, name);
+    await increaseBasketItemButton(page, name).click();
+    await waitForBasketItemQuantity(page, name, beforeQty + 1);
 }
 
 async function decreaseBasketItemQuantity(page, name) {
@@ -110,6 +137,15 @@ async function decreaseBasketItemQuantity(page, name) {
     { productName: name, expectedQty: beforeQty - 1 },
     { timeout: 10000 },
   );
+}
+
+async function tryDecreaseBasketItemQuantity(page, name) {
+    const row = basketRow(page, name).first();
+    const minusButton = row.locator('.mat-column-quantity button').first();
+
+    if (await minusButton.isEnabled()) {
+        await minusButton.click();
+    }
 }
 
 function cartButton(page) {
@@ -303,6 +339,8 @@ module.exports = {
   getBasketItemQuantity,
   getBasketTotalPrice,
   decreaseBasketItemQuantity,
+  increaseBasketItemQuantity,
+  tryDecreaseBasketItemQuantity,
   registerBasketTestUser,
   openBasketForChecks: openBasket,
   expectEmptyBasket,

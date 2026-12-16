@@ -44,6 +44,7 @@ async function findUpperBoundary(page, name) {
     }
 
     await expect.poll(() => getBasketItemQuantity(page, name)).toBe(quantityBefore + 1);
+    await expect.poll(() => getCartBadgeCount(page)).toBe(badgeBefore + 1);
   }
 
   throw new Error(`${name}: upper boundary not found within 100 increments`);
